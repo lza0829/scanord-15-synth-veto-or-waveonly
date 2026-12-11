@@ -1,0 +1,9 @@
+# negative control: synth clean but coords deliberately dirty; both policies must fail
+synth_clean=1
+latch_risk=none
+h_pass=1
+koord_pass=0
+neighbor_pass=1
+h_detail=行距仿真可交付，但坐标对拍故意弄脏
+koord_detail=坐标校尺对拍失败（XY_FAIL）
+synth_detail=综合日志无锁存痕迹，净室状态灯亮绿

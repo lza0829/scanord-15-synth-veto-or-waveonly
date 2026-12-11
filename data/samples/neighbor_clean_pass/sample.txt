@@ -1,0 +1,9 @@
+# neighbor clean pass: a clean session that already passed; the verdict must not rewrite this record
+synth_clean=1
+latch_risk=none
+h_pass=1
+koord_pass=1
+neighbor_pass=1
+h_detail=邻路干净会话，行距仿真通过
+koord_detail=邻路坐标校尺通过
+synth_detail=净室无锁存，邻签记录已亮绿

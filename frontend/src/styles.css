@@ -186,6 +186,23 @@ button:disabled {
   color: var(--bad);
 }
 
+.lamp-ok {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.lamp-bad {
+  color: var(--bad);
+  font-weight: 700;
+}
+
+.subhead {
+  margin: 1rem 0 0.2rem;
+  font-size: 0.85rem;
+  letter-spacing: 0.06em;
+  color: #6a7380;
+}
+
 .err {
   color: var(--bad);
 }

@@ -6,10 +6,10 @@ from __future__ import annotations
 
 from typing import Any
 
-from fastapi import FastAPI
+from fastapi import Body, FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from harness import dual_slot, suite
+from harness import dual_slot, suite, synth_gate
 
 app = FastAPI(title="场序", version="0.2.0")
 app.add_middleware(
@@ -32,6 +32,19 @@ def ui_only(payload: dict) -> dict:
         out["report"] = payload["report"]
     if "ok" in payload:
         out["ok"] = bool(payload["ok"])
+    # 裁决口径相关字段（仅在提供时透出）。
+    for key in (
+        "policy",
+        "policy_label",
+        "policies",
+        "h_deliverable",
+        "coord_deliverable",
+        "synth_clean",
+        "synth_lamp",
+        "matrix",
+    ):
+        if key in payload:
+            out[key] = payload[key]
     return out
 
 
@@ -103,8 +116,37 @@ def api_neighbor():
 
 
 @app.post("/api/suite")
-def api_suite():
-    return ui_only(suite.run_suite())
+def api_suite(body: dict | None = Body(default=None)):
+    policy = (body or {}).get("policy")
+    return ui_only(suite.run_suite(policy))
+
+
+@app.get("/api/policy")
+def api_policy():
+    return ui_only(synth_gate.policy_view())
+
+
+@app.post("/api/policy")
+def api_set_policy(body: dict | None = Body(default=None)):
+    body = body or {}
+    if body.get("flip"):
+        synth_gate.flip()
+    elif body.get("policy"):
+        synth_gate.set_policy(body["policy"])
+    return ui_only(synth_gate.policy_view())
+
+
+@app.get("/api/policy/audit")
+def api_policy_audit():
+    """两份可核结果（JSON）：综合灯色 + 口径裁决矩阵。"""
+    from harness import policy_check
+
+    return policy_check.audit()
+
+
+@app.get("/api/samples")
+def api_samples():
+    return ui_only(synth_gate.samples_view())
 
 
 @app.get("/api/guide")

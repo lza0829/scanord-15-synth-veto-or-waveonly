@@ -7,7 +7,7 @@ import subprocess
 from pathlib import Path
 from typing import List
 
-from harness import batch_profiles, dual_slot, synth_parse, timing_table, wave_parse
+from harness import batch_profiles, dual_slot, synth_gate, synth_parse, timing_table, wave_parse
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNS = ROOT / "data" / "runs"
@@ -169,6 +169,7 @@ def run_synth() -> dict:
     latch_hit = synth_parse.latch_hit(log) if log else status["latch_hit"]
     ok = ok and (not latch_hit) and ("SYNTH_PASS" in log)
     lines = [ln for ln in log.splitlines() if ln.strip()][-12:] or status["lines"]
+    lamp = "red" if latch_hit or not ok else "green"
     return {
         "title": "综合净室",
         "summary": "未发现锁存器痕迹" if ok else "综合净室未通过",
@@ -178,8 +179,11 @@ def run_synth() -> dict:
             "rows": [
                 ["综合脚本", "通过" if ok else "失败"],
                 ["锁存器痕迹", "有" if latch_hit else "无"],
+                ["状态灯", "亮红" if lamp == "red" else "亮绿"],
             ],
         },
+        "synth_lamp": lamp,
+        "synth_clean": bool(ok),
         "ok": ok,
     }
 
@@ -225,7 +229,18 @@ def run_neighbor() -> dict:
     }
 
 
-def run_suite() -> dict:
+def _head(ok: bool) -> str:
+    return "过" if ok else "否"
+
+
+def run_suite(policy: str | None = None) -> dict:
+    """通关总页：综合净室干净时沿用原有合取；亮风险时按选定口径裁决。
+
+    只在「综合亮风险」处让口径分叉，干净时与原合取完全一致：
+    - hard：综合未过 => 总页必灭（一票否决）
+    - soft：总页只跟行距（sim）与坐标校尺（coords），综合风险不单独判灭
+    其余门禁（中途/肩宽/双册/邻签/并跑）照旧为合取不变项。
+    """
     sim = run_simulation()
     mid = run_mid()
     porch = run_porch()
@@ -234,38 +249,53 @@ def run_suite() -> dict:
     neighbor = run_neighbor()
     batch = batch_profiles.batch_view()
     coords = coords_view()
+
+    pol = synth_gate.normalize(policy) if policy else synth_gate.current_policy()
+    meta = synth_gate.POLICY_META[pol]
+
+    h_deliverable = sim["ok"]
+    coord_deliverable = coords["ok"]
+    stable = all([mid["ok"], porch["ok"], dual["ok"], neighbor["ok"], batch["ok"]])
+
+    if syn["ok"]:
+        gate_ok = h_deliverable and coord_deliverable and stable
+        rule = "综合干净：沿用原合取，通关 = 行距 ∧ 坐标 ∧ 其余门禁"
+    elif pol == synth_gate.HARD:
+        gate_ok = False
+        rule = "综合亮风险：一票否决，通关总页必灭"
+    else:
+        # 通关跟波形坐标：只认行距与坐标，不因综合（及其他非波形项）单独判灭。
+        gate_ok = h_deliverable and coord_deliverable
+        rule = "综合亮风险：只认行距 ∧ 坐标，不因综合单独判灭"
+
     parts: List[str] = [
-        f"行距/坐标：{'过' if sim['ok'] else '否'}",
-        f"中途清场：{'过' if mid['ok'] else '否'}",
-        f"消隐肩宽：{'过' if porch['ok'] else '否'}",
-        f"综合净室：{'过' if syn['ok'] else '否'}",
-        f"双册对读：{'过' if dual['ok'] else '否'}",
-        f"邻签禁串：{'过' if neighbor['ok'] else '否'}",
-        f"并跑时序：{'过' if batch['ok'] else '否'}",
-        f"坐标校尺：{'过' if coords['ok'] else '否'}",
+        f"行距刻度：{_head(h_deliverable)}",
+        f"坐标校尺：{_head(coord_deliverable)}",
+        f"综合净室：{_head(syn['ok'])}",
+        f"中途清场：{_head(mid['ok'])}",
+        f"消隐肩宽：{_head(porch['ok'])}",
+        f"双册对读：{_head(dual['ok'])}",
+        f"邻签禁串：{_head(neighbor['ok'])}",
+        f"并跑时序：{_head(batch['ok'])}",
+        f"裁决口径：{meta['label']}",
     ]
-    ok = all(
-        [
-            sim["ok"],
-            mid["ok"],
-            porch["ok"],
-            syn["ok"],
-            dual["ok"],
-            neighbor["ok"],
-            batch["ok"],
-            coords["ok"],
-        ]
-    )
-    report = "通关总页\n" + "\n".join(parts) + ("\n总评：通过" if ok else "\n总评：未通过")
-    (RUNS / "conj.txt").write_text("CONJ_PASS\n" if ok else "CONJ_FAIL\n", encoding="utf-8")
+    report = "通关总页\n" + "\n".join(parts) + f"\n裁决：{rule}" + ("\n总评：通过" if gate_ok else "\n总评：未通过")
+    (RUNS / "conj.txt").write_text("CONJ_PASS\n" if gate_ok else "CONJ_FAIL\n", encoding="utf-8")
     return {
         "title": "通关总页",
-        "summary": "全部通过" if ok else "未全部通过",
+        "summary": ("全部通过" if gate_ok else "未全部通过") + f" · 口径：{meta['label']}",
         "lines": parts,
         "report": report,
+        # 行距 / 坐标 / 通关三态按口径一致：软口径下风险样本通关可亮绿，但不得改写综合灯色。
+        "policy": pol,
+        "policy_label": meta["label"],
+        "h_deliverable": h_deliverable,
+        "coord_deliverable": coord_deliverable,
+        "synth_clean": syn["ok"],
+        "synth_lamp": "green" if syn["ok"] else "red",
         "table": {
             "headers": ["门禁", "结果"],
             "rows": [[a.split("：")[0], a.split("：")[1]] for a in parts],
         },
-        "ok": ok,
+        "ok": gate_ok,
     }

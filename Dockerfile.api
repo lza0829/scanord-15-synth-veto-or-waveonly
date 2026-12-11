@@ -15,6 +15,7 @@ COPY scripts /app/scripts
 COPY harness /app/harness
 COPY policies /app/policies
 COPY data/fixtures /app/data/fixtures
+COPY data/samples /app/data/samples
 COPY backend/app /app/app
 RUN mkdir -p /app/data/runs && chmod +x /app/scripts/*.sh
 

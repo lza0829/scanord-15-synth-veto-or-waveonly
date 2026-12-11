@@ -1,0 +1,9 @@
+# synth-risk sample (heavy latch risk, group A): risk is unmistakable, wave+coord clean
+synth_clean=0
+latch_risk=heavy
+h_pass=1
+koord_pass=1
+neighbor_pass=1
+h_detail=行距仿真干净，TB_PASS / XY_PASS
+koord_detail=坐标校尺全部对拍通过
+synth_detail=inferred latch 告警明显，净室状态灯须如实亮红

@@ -1,0 +1,10 @@
+# synth-risk sample: latch warning present, wave+coord clean, neighbor clean
+# h_pass / koord_pass are the wave/coord delivery booleans; synth_clean=0 lamps synth red.
+synth_clean=0
+latch_risk=mild
+h_pass=1
+koord_pass=1
+neighbor_pass=1
+h_detail=主激励与坐标激励均可交付（TB_PASS / XY_PASS）
+koord_detail=坐标校尺多套对拍通过
+synth_detail=综合日志出现 $_DLATCH 痕迹，净室状态灯须如实亮红

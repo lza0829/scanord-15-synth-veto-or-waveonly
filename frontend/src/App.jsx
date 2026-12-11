@@ -21,6 +21,8 @@ const NAV = [
   ["/window", "有效窗格"],
   ["/coords", "坐标校尺"],
   ["/synth", "综合净室"],
+  ["/policy", "通关裁决"],
+  ["/samples", "裁决样本"],
   ["/dual", "双册对读"],
   ["/neighbor", "邻签禁串"],
   ["/suite", "通关总页"],
@@ -117,6 +119,111 @@ function Page({ title, path, method = "GET", runLabel }) {
   );
 }
 
+function LampTable({ table }) {
+  return (
+    <table>
+      <thead>
+        <tr>
+          {table.headers.map((h) => (
+            <th key={h}>{h}</th>
+          ))}
+        </tr>
+      </thead>
+      <tbody>
+        {(table.rows || []).map((row, i) => (
+          <tr key={i}>
+            {row.map((cell, j) => {
+              const text = String(cell);
+              const cls = text.includes("亮红") || text === "灭" ? "lamp-bad"
+                : text.includes("亮绿") || text === "过" ? "lamp-ok"
+                : "";
+              return (
+                <td key={j} className={cls}>
+                  {cell}
+                </td>
+              );
+            })}
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+function SamplesPanel() {
+  const { data, err, busy, load } = useUi("/api/samples");
+  return (
+    <section className="panel">
+      <div className="panel-tools">
+        <button type="button" disabled={busy} onClick={load}>
+          {busy ? "处理中…" : "刷新"}
+        </button>
+      </div>
+      {err && <p className="err">{err}</p>}
+      {data?.ok === true && <span className="chip ok">两份可核结果自洽</span>}
+      {data?.ok === false && <span className="chip bad">样本不自洽</span>}
+      <h2>{data?.title || "裁决样本册"}</h2>
+      <p className="summary">{data?.summary || (busy ? "读取中…" : "暂无数据")}</p>
+      {!!data?.lines?.length && (
+        <ol className="facts">
+          {data.lines.map((line, i) => (
+            <li key={i}>{line}</li>
+          ))}
+        </ol>
+      )}
+      {data?.table?.headers && (
+        <>
+          <p className="subhead">一 · 综合净室状态灯（按样本实况）</p>
+          <LampTable table={data.table} />
+        </>
+      )}
+      {data?.matrix?.headers && (
+        <>
+          <p className="subhead">二 · 两条口径的裁决对照</p>
+          <LampTable table={data.matrix} />
+        </>
+      )}
+    </section>
+  );
+}
+
+function PolicyPanel() {
+  const { data, err, busy, load } = useUi("/api/policy");
+  const choose = useCallback(
+    async (body) => {
+      try {
+        await api("/api/policy", { method: "POST", body: JSON.stringify(body) });
+      } catch (e) {
+        /* surfaced by the next GET */
+      }
+      load();
+    },
+    [load]
+  );
+  return (
+    <Panel
+      title="通关裁决口径"
+      data={data}
+      err={err}
+      busy={busy}
+      onRefresh={load}
+      extra={
+        <>
+          <button type="button" disabled={busy} onClick={() => choose({ policy: "hard" })}>
+            综合一票否决
+          </button>
+          <button type="button" disabled={busy} onClick={() => choose({ policy: "soft" })}>
+            通关跟波形坐标
+          </button>
+          <button type="button" disabled={busy} onClick={() => choose({ flip: true })}>
+            翻到对面
+          </button>
+        </>
+      }
+    />
+  );
+}
+
 function Shell({ children }) {
   return (
     <div className="frame">
@@ -167,6 +274,8 @@ export default function App() {
         <Route path="/window" element={<Page title="有效窗格" path="/api/window" />} />
         <Route path="/coords" element={<Page title="坐标校尺" path="/api/coords" />} />
         <Route path="/synth" element={<Page title="综合净室" path="/api/synth" method="POST" runLabel="跑综合" />} />
+        <Route path="/policy" element={<PolicyPanel />} />
+        <Route path="/samples" element={<SamplesPanel />} />
         <Route path="/dual" element={<Page title="双册对读" path="/api/dual" />} />
         <Route path="/neighbor" element={<Page title="邻签禁串" path="/api/neighbor" method="POST" runLabel="跑邻签" />} />
         <Route path="/suite" element={<Page title="通关总页" path="/api/suite" method="POST" runLabel="跑通关" />} />
